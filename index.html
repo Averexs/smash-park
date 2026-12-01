@@ -159,7 +159,7 @@ const TYPES = {
   pickup:  {name:'Pickup', w:2.1, bh:0.8,  l:5.0, ch:0.8, cl:1.8, cz:0.7,  r:0.46, ride:0.45, wb:3.1, grip:6, accel:11, power:0.9, bouncy:0},
   monster: {name:'Monster truck', w:2.3, bh:0.8, l:4.4, ch:0.7, cl:2.0, cz:-0.2, r:1.0, ride:1.25, wb:3.0, grip:5, accel:12, power:0.85, bouncy:1}
 };
-const SPEEDS = {gentle:{name:'Gentle', hint:'about 30 mph', max:14, acc:0.7, rev:5}, normal:{name:'Normal', hint:'about 60 mph', max:28, acc:1, rev:7}, turbo:{name:'Turbo', hint:'about 100 mph', max:45, acc:1.35, rev:9}};
+const SPEEDS = {gentle:{name:'Gentle', hint:'up to 30 mph', max:13.41, acc:0.7, rev:5}, normal:{name:'Normal', hint:'up to 60 mph', max:26.82, acc:1.1, rev:7}, turbo:{name:'Turbo', hint:'up to 100 mph', max:44.7, acc:1.5, rev:9}};
 const COLORS = ['#ff5a36','#ffd23f','#2f80ff','#2bb673','#a45cff','#1d1b2f','#ffffff'];
 const store = {get(k, d){try{const v = localStorage.getItem('smashpark.' + k); return v ? JSON.parse(v) : d}catch(e){return d}}, set(k, v){try{localStorage.setItem('smashpark.' + k, JSON.stringify(v))}catch(e){}}};
 const cfg = Object.assign({type:'racer', color:'#ff5a36', speed:'gentle', sens:1, sound:true}, store.get('cfg', {}));
@@ -420,10 +420,12 @@ function step(dt){
   let fx = Math.sin(car.h), fz = Math.cos(car.h);
   if (!car.air){
     let fs = car.vx * fx + car.vz * fz;
-    const top = S.max * P.power; let dv = 0;
-    if (inp.gas > 0.02){if (fs < -0.5) dv += inp.gas * 30 * dt; else dv += inp.gas * P.accel * S.acc * Math.max(0, 1 - Math.max(0, fs) / top) * dt}
+    // Every car reaches the top speed on the selected label; the pedal sets how much of it you want.
+    const top = S.max, target = top * inp.gas; let dv = 0;
+    if (inp.gas > 0.02){if (fs < -0.5) dv += inp.gas * 30 * dt; else dv += P.accel * S.acc * clamp((target - fs) / (0.12 * top), 0, 1) * dt}
     if (inp.brake > 0.02){if (fs > 0.5) dv -= inp.brake * 28 * dt; else if (inp.gas < 0.1 && fs > -S.rev) dv -= inp.brake * 8 * dt}
-    dv -= fs * 0.12 * dt; if (inp.gas < 0.02 && inp.brake < 0.02) dv -= Math.sign(fs) * Math.min(Math.abs(fs), 1.5 * dt);
+    if (inp.gas < 0.02 || fs > target){dv -= fs * 0.12 * dt; if (inp.brake < 0.02) dv -= Math.sign(fs) * Math.min(Math.abs(fs), 1.5 * dt)}
+    if (fs > top) dv -= (fs - top) * 1.5 * dt;
     if (inp.hb) dv -= Math.sign(fs) * Math.min(Math.abs(fs), 6 * dt);
     car.vx += fx * dv; car.vz += fz * dv; fs += dv;
     const ang = car.steer * 0.62 / (1 + Math.abs(fs) * 0.035);
